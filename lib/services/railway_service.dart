@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:convert';
 import 'dart:core';
 import 'dart:io';
@@ -68,7 +67,7 @@ class RailwayService {
 
     final res = await req.close().timeout(const Duration(seconds: 6));
     await res.drain<void>();
-    return null;
+    return;
   }
 
   Future<int> startYoloFromCamera() async {

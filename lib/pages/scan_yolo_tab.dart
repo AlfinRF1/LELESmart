@@ -1,5 +1,6 @@
+import 'dart:io';
+import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:image_picker/image_picker.dart';
 import '../models/kolam_models.dart';
 import '../services/railway_service.dart';
 import '../widgets/dashed_border_box.dart';
@@ -14,7 +15,6 @@ class ScanYoloTab extends StatefulWidget {
 }
 
 class _ScanYoloTabState extends State<ScanYoloTab> {
-  final ImagePicker _picker = ImagePicker();
   bool _isScanning = false;
   String _progressText = 'Menyiapkan kamera & model YOLO...';
   YoloScanResult _result = const YoloScanResult();
@@ -75,29 +75,35 @@ class _ScanYoloTabState extends State<ScanYoloTab> {
     }
   }
 
-  Future<void> _scanViaGallery() async {
+  Future<void> _scanViaDriveOrGallery() async {
     if (_isScanning) return;
-    final picked = await _picker.pickImage(
-      source: ImageSource.gallery,
-      maxWidth: 1280,
-      imageQuality: 85,
+
+    // Membuka Android System File Picker (muncul menu Google Drive & Galeri)
+    final files = await FilePicker.pickFiles(
+      type: FileType.image,
     );
-    if (picked == null) return;
+
+    if (files.isEmpty) return;
 
     setState(() {
       _isScanning = true;
-      _progressText = 'Mengunggah foto galeri & menjalankan YOLO...';
+      _progressText = 'Mengunggah foto & menjalankan YOLO Geodesik...';
     });
 
     try {
-      final bytes = await picked.readAsBytes();
+      final file = files.first;
+      if (file.path == null) {
+        throw Exception('Path gambar tidak ditemukan dari penyimpanan.');
+      }
+
+      final bytes = await File(file.path!).readAsBytes();
       final jobId = await widget.railway.startYoloFromGallery(bytes);
       await _pollJobUntilDone(jobId);
     } catch (e) {
       if (mounted) {
         setState(() => _isScanning = false);
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Upload galeri gagal: $e')),
+          SnackBar(content: Text('Upload foto gagal: $e')),
         );
       }
     }
@@ -204,7 +210,7 @@ class _ScanYoloTabState extends State<ScanYoloTab> {
                               ),
                             )
                           : const Text(
-                              'Belum ada foto yang dipindai.\nPilih Galeri atau Kamera ESP32 di bawah.',
+                              'Belum ada foto yang dipindai.\nPilih Drive/Galeri atau Kamera ESP32 di bawah.',
                               textAlign: TextAlign.center,
                               style: TextStyle(
                                 fontSize: 13,
@@ -268,15 +274,15 @@ class _ScanYoloTabState extends State<ScanYoloTab> {
                 children: [
                   Expanded(
                     child: OutlinedButton.icon(
-                      onPressed: _isScanning ? null : _scanViaGallery,
+                      onPressed: _isScanning ? null : _scanViaDriveOrGallery,
                       style: OutlinedButton.styleFrom(
                         padding: const EdgeInsets.symmetric(vertical: 14),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(14),
                         ),
                       ),
-                      icon: const Icon(Icons.photo_library_outlined),
-                      label: const Text('Galeri'),
+                      icon: const Icon(Icons.folder_open_rounded),
+                      label: const Text('Drive / Galeri'),
                     ),
                   ),
                   const SizedBox(width: 12),

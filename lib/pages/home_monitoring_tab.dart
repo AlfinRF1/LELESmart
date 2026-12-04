@@ -1,5 +1,5 @@
 import 'dart:async';
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/material.dart';
 import '../models/kolam_models.dart';
 import '../services/railway_service.dart';
 
@@ -36,6 +36,10 @@ class _HomeMonitoringTabState extends State<HomeMonitoringTab> {
   bool isParanetAutoEnabled = true;
   bool? _manualParanetOverride;
 
+  // Kontrol Heater Auto/Manual
+  bool isHeaterAutoEnabled = true;
+  bool? _manualHeaterOverride;
+
   bool get isTempNormal =>
       widget.status.suhu >= 27.0 && widget.status.suhu <= 30.0;
 
@@ -46,6 +50,9 @@ class _HomeMonitoringTabState extends State<HomeMonitoringTab> {
 
   bool get effectiveParanetClosing =>
       _manualParanetOverride ?? widget.status.isParanetClosing;
+
+  bool get effectiveHeaterOn =>
+      _manualHeaterOverride ?? widget.status.isHeaterOn;
 
   String get formattedLux {
     final lux = widget.status.cahayaLux.round();
@@ -179,9 +186,10 @@ class _HomeMonitoringTabState extends State<HomeMonitoringTab> {
 
   Widget _buildSuhuAirHeroCard() {
     final topPadding = MediaQuery.of(context).padding.top;
+    final canManualHeater = !isHeaterAutoEnabled && !_isSendingCmd;
 
     return SizedBox(
-      height: 295 + topPadding,
+      height: 342 + topPadding,
       child: Stack(
         clipBehavior: Clip.none,
         children: [
@@ -207,7 +215,6 @@ class _HomeMonitoringTabState extends State<HomeMonitoringTab> {
                     ),
                   ),
                 ),
-                // Gradasi lembut di bagian bawah gambar menyatu ke background
                 Container(
                   decoration: BoxDecoration(
                     gradient: LinearGradient(
@@ -222,14 +229,13 @@ class _HomeMonitoringTabState extends State<HomeMonitoringTab> {
                     ),
                   ),
                 ),
-                // Judul Lele Smart + Badge LIVE di Kiri & Kanan Atas
                 Padding(
                   padding: EdgeInsets.fromLTRB(18, topPadding + 14, 18, 0),
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                     Column(
+                      Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Image.asset(
@@ -305,13 +311,13 @@ class _HomeMonitoringTabState extends State<HomeMonitoringTab> {
             ),
           ),
 
-          // 2. Kartu Suhu Air Mengambang (Overlapping)
+          // 2. Kartu Suhu Air + Kontrol Manual Heater
           Positioned(
             left: 14,
             right: 14,
             bottom: 0,
             child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
               decoration: BoxDecoration(
                 color: const Color(0xFFF4F8FE),
                 borderRadius: BorderRadius.circular(24),
@@ -324,158 +330,259 @@ class _HomeMonitoringTabState extends State<HomeMonitoringTab> {
                   ),
                 ],
               ),
-              child: IntrinsicHeight(
-                child: Row(
-                  children: [
-                    // Kiri: Lingkaran Ikon Termometer + Angka Suhu + Pill Normal
-                    Container(
-                      width: 62,
-                      height: 62,
-                      decoration: const BoxDecoration(
-                        color: Color(0xFFD6E6FA),
-                        shape: BoxShape.circle,
-                      ),
-                      child: const Icon(
-                        Icons.thermostat_rounded,
-                        color: Color(0xFF0A4DA2),
-                        size: 34,
-                      ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  IntrinsicHeight(
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 58,
+                          height: 58,
+                          decoration: const BoxDecoration(
+                            color: Color(0xFFD6E6FA),
+                            shape: BoxShape.circle,
+                          ),
+                          child: const Icon(
+                            Icons.thermostat_rounded,
+                            color: Color(0xFF0A4DA2),
+                            size: 32,
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          flex: 5,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              const Text(
+                                'Suhu Air',
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w700,
+                                  color: Color(0xFF475569),
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: Text(
+                                  '${widget.status.suhu.toStringAsFixed(1)}° C',
+                                  style: const TextStyle(
+                                    fontSize: 25,
+                                    fontWeight: FontWeight.w900,
+                                    color: Color(0xFF334155),
+                                    height: 1.1,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(height: 5),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 10, vertical: 3),
+                                decoration: BoxDecoration(
+                                  color: isTempNormal
+                                      ? const Color(0xFFBBF7D0)
+                                      : const Color(0xFFFECDD3),
+                                  borderRadius: BorderRadius.circular(20),
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(
+                                      isTempNormal
+                                          ? Icons.check_circle_rounded
+                                          : Icons.warning_rounded,
+                                      size: 13,
+                                      color: isTempNormal
+                                          ? const Color(0xFF16A34A)
+                                          : const Color(0xFFDC2626),
+                                    ),
+                                    const SizedBox(width: 4),
+                                    Text(
+                                      isTempNormal ? 'Normal' : 'Di Luar Batas',
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w800,
+                                        color: isTempNormal
+                                            ? const Color(0xFF15803D)
+                                            : const Color(0xFFDC2626),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        Container(
+                          width: 1.5,
+                          margin: const EdgeInsets.symmetric(
+                              horizontal: 10, vertical: 6),
+                          color: const Color(0xFF93C5FD),
+                        ),
+                        Expanded(
+                          flex: 4,
+                          child: Row(
+                            children: [
+                              const Icon(
+                                Icons.thermostat_outlined,
+                                color: Color(0xFF0A4DA2),
+                                size: 22,
+                              ),
+                              const SizedBox(width: 6),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    const Text(
+                                      'Rentang Ideal',
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w700,
+                                        color: Color(0xFF475569),
+                                      ),
+                                    ),
+                                    const Text(
+                                      '27 – 30°C',
+                                      style: TextStyle(
+                                        fontSize: 11.5,
+                                        fontWeight: FontWeight.w800,
+                                        color: Color(0xFF334155),
+                                      ),
+                                    ),
+                                    const SizedBox(height: 5),
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                          horizontal: 8, vertical: 3),
+                                      decoration: BoxDecoration(
+                                        color: effectiveHeaterOn
+                                            ? const Color(0xFFEA580C)
+                                            : const Color(0xFF64748B),
+                                        borderRadius: BorderRadius.circular(12),
+                                      ),
+                                      child: Text(
+                                        'Heater : ${effectiveHeaterOn ? 'ON' : 'OFF'}',
+                                        style: const TextStyle(
+                                          color: Colors.white,
+                                          fontSize: 10,
+                                          fontWeight: FontWeight.w800,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
                     ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      flex: 5,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          const Text(
-                            'Suhu Air',
-                            style: TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w700,
-                              color: Color(0xFF475569),
+                  ),
+                  const SizedBox(height: 10),
+                  // Bar Kontrol Heater Auto / Manual ON / OFF
+                  Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: const Color(0xFFDBEAFE)),
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(
+                          Icons.local_fire_department_rounded,
+                          size: 16,
+                          color: effectiveHeaterOn
+                              ? const Color(0xFFEA580C)
+                              : const Color(0xFF94A3B8),
+                        ),
+                        const SizedBox(width: 5),
+                        Text(
+                          isHeaterAutoEnabled ? 'Auto C4.5' : 'Manual',
+                          style: const TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w700,
+                            color: Color(0xFF334155),
+                          ),
+                        ),
+                        Transform.scale(
+                          scale: 0.78,
+                          child: Switch(
+                            value: isHeaterAutoEnabled,
+                            activeTrackColor: const Color(0xFFEA580C),
+                            materialTapTargetSize:
+                                MaterialTapTargetSize.shrinkWrap,
+                            onChanged: (val) {
+                              setState(() {
+                                isHeaterAutoEnabled = val;
+                                if (val) _manualHeaterOverride = null;
+                              });
+                              if (val) _kirimPerintah('HEATER_AUTO');
+                            },
+                          ),
+                        ),
+                        const Spacer(),
+                        SizedBox(
+                          height: 28,
+                          child: ElevatedButton(
+                            onPressed: canManualHeater
+                                ? () {
+                                    setState(
+                                        () => _manualHeaterOverride = true);
+                                    _kirimPerintah('HEATER_ON');
+                                  }
+                                : null,
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: const Color(0xFFEA580C),
+                              foregroundColor: Colors.white,
+                              padding:
+                                  const EdgeInsets.symmetric(horizontal: 10),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              elevation: 0,
+                            ),
+                            child: const Text(
+                              'ON',
+                              style: TextStyle(
+                                  fontSize: 10.5, fontWeight: FontWeight.w800),
                             ),
                           ),
-                          const SizedBox(height: 2),
-                          FittedBox(
-                            fit: BoxFit.scaleDown,
-                            child: Text(
-                              '${widget.status.suhu.toStringAsFixed(1)}° C',
-                              style: const TextStyle(
-                                fontSize: 26,
-                                fontWeight: FontWeight.w900,
-                                color: Color(0xFF334155),
-                                height: 1.1,
+                        ),
+                        const SizedBox(width: 6),
+                        SizedBox(
+                          height: 28,
+                          child: OutlinedButton(
+                            onPressed: canManualHeater
+                                ? () {
+                                    setState(
+                                        () => _manualHeaterOverride = false);
+                                    _kirimPerintah('HEATER_OFF');
+                                  }
+                                : null,
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: const Color(0xFF475569),
+                              padding:
+                                  const EdgeInsets.symmetric(horizontal: 10),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(8),
                               ),
                             ),
-                          ),
-                          const SizedBox(height: 6),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 10, vertical: 3),
-                            decoration: BoxDecoration(
-                              color: isTempNormal
-                                  ? const Color(0xFFBBF7D0)
-                                  : const Color(0xFFFECDD3),
-                              borderRadius: BorderRadius.circular(20),
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(
-                                  isTempNormal
-                                      ? Icons.check_circle_rounded
-                                      : Icons.warning_rounded,
-                                  size: 13,
-                                  color: isTempNormal
-                                      ? const Color(0xFF16A34A)
-                                      : const Color(0xFFDC2626),
-                                ),
-                                const SizedBox(width: 4),
-                                Text(
-                                  isTempNormal ? 'Normal' : 'Di Luar Batas',
-                                  style: TextStyle(
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w800,
-                                    color: isTempNormal
-                                        ? const Color(0xFF15803D)
-                                        : const Color(0xFFDC2626),
-                                  ),
-                                ),
-                              ],
+                            child: const Text(
+                              'OFF',
+                              style: TextStyle(
+                                  fontSize: 10.5, fontWeight: FontWeight.w800),
                             ),
                           ),
-                        ],
-                      ),
+                        ),
+                      ],
                     ),
-
-                    // Pemisah Vertikal Tipis
-                    Container(
-                      width: 1.5,
-                      margin: const EdgeInsets.symmetric(
-                          horizontal: 10, vertical: 6),
-                      color: const Color(0xFF93C5FD),
-                    ),
-
-                    // Kanan: Rentang Ideal & Badge Heater
-                    Expanded(
-                      flex: 4,
-                      child: Row(
-                        children: [
-                          const Icon(
-                            Icons.thermostat_outlined,
-                            color: Color(0xFF0A4DA2),
-                            size: 24,
-                          ),
-                          const SizedBox(width: 6),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                const Text(
-                                  'Rentang Ideal',
-                                  style: TextStyle(
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w700,
-                                    color: Color(0xFF475569),
-                                  ),
-                                ),
-                                const Text(
-                                  '27 – 30°C',
-                                  style: TextStyle(
-                                    fontSize: 11.5,
-                                    fontWeight: FontWeight.w800,
-                                    color: Color(0xFF334155),
-                                  ),
-                                ),
-                                const SizedBox(height: 6),
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                      horizontal: 8, vertical: 3),
-                                  decoration: BoxDecoration(
-                                    color: widget.status.isHeaterOn
-                                        ? const Color(0xFFEA580C)
-                                        : const Color(0xFF64748B),
-                                    borderRadius: BorderRadius.circular(12),
-                                  ),
-                                  child: Text(
-                                    'Heater : ${widget.status.isHeaterOn ? 'ON' : 'OFF'}',
-                                    style: const TextStyle(
-                                      color: Colors.white,
-                                      fontSize: 10,
-                                      fontWeight: FontWeight.w800,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
+                  ),
+                ],
               ),
             ),
           ),
